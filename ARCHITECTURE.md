@@ -55,6 +55,14 @@ Client, routers, tables with their links, and the WebSocket room. Arrows show wh
 | user_id | int | users.id |
 | used | bool | true after refresh or logout |
 
+### notifications
+
+| Column | Type | Note |
+|---|---|---|
+| id | int | primary key |
+| user_id | int | users.id, who reads it |
+| text | str | who did what |
+
 ## Routes
 
 | Method | Path | Token | Answers | Lesson |
@@ -65,10 +73,10 @@ Client, routers, tables with their links, and the WebSocket room. Arrows show wh
 | GET | /lots/{id} | no | 200, 404 | 1 |
 | PATCH | /lots/{id} | yes, owner only | 200, 401, 403, 404 | 1 |
 | DELETE | /lots/{id} | yes, owner or admin | 204, 401, 403, 404 | 1, 26 |
-| POST | /lots/{id}/bids | yes | 201, 401, 404, 422 | 2 |
+| POST | /lots/{id}/bids | yes | 201, 401, 404, 422, 429 | 2, 29 |
 | GET | /lots/{id}/bids | no | 200 oldest first, 404 | 2 |
 | POST | /users | no | 201, 409, 422 | 3 |
-| POST | /auth/token | no | 200, 401 | 3 |
+| POST | /auth/token | no | 200, 401, 429 | 3, 29 |
 | POST | /auth/refresh | refresh token in the body | 200, 401, 422 | 27 |
 | POST | /auth/logout | refresh token in the body | 204, 401, 422 | 27 |
 | POST | /auth/logout-all | yes | 204, 401 | 27 |
@@ -76,7 +84,8 @@ Client, routers, tables with their links, and the WebSocket room. Arrows show wh
 | PATCH | /users/me | yes | 200, 401, 422 | 28 |
 | POST | /users/me/password | yes | 204, 401, 403, 422 | 28 |
 | POST | /users/me/avatar | yes | 200, 401, 413, 415, 422 | 28 |
-| GET | /users/{id}/avatar | yes | 200, 401, 404 | 28 |
+| GET | /users/{id}/avatar?size=full\|small | yes | 200, 401, 404, 422 | 28, 29 |
+| GET | /users/me/notifications | yes | 200 newest first, 401 | 29 |
 | GET | /users | yes, admin only | 200, 401, 403 | 26 |
 | PATCH | /users/{id}/role | yes, admin only | 200, 401, 403, 404, 422 | 26 |
 | WS | /ws/lots/{id}?token=... | yes, in the query | accepted, or closed with 1008 | 4 |
@@ -97,9 +106,12 @@ Client, routers, tables with their links, and the WebSocket room. Arrows show wh
 |---|---|
 | app/main.py | creates the app, the tables, includes the routers, `/health` |
 | app/database.py | `engine`, `SessionLocal`, `Base`, `get_db` |
-| app/models.py | tables `users`, `lots`, `bids`, `refresh_tokens` |
+| app/models.py | tables `users`, `lots`, `bids`, `refresh_tokens`, `notifications` |
 | app/schemas.py | request and response models, `lot_out`, `bid_out` |
 | app/security.py | password hash, JWT token, `get_current_user`, `CurrentUser`, `AdminUser` |
+| app/tasks.py | background tasks: avatar thumbnail, notifications |
+| app/limits.py | `RateLimiter`: failed logins and actions per minute |
+| app/deps.py | `LimitedUser` |
 | app/realtime.py | `ConnectionManager`: one room for each lot |
 | app/routers/auth.py | `/auth/token`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all` |
 | app/routers/users.py | `/users`, `/users/me`, password, avatar, `/users/{id}/role` |

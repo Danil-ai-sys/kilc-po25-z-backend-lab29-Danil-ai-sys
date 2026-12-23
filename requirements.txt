@@ -7,3 +7,4 @@ pytest-timeout
 httpx2
 pydantic-settings
 alembic
+pillow

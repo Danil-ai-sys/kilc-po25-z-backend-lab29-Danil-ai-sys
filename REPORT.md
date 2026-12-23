@@ -1,39 +1,43 @@
-# Report, lab 28
+# Report, lab 29
 
-**Name: Sobar Danil**
-**Group: PO 25-Z**
+**Name:** Sobar Danil
+**Group:** PO 25-Z
 
 ## PR
 
-- My `profile` PR: https://github.com/Danil-ai-sys/kilc-po25-z-backend-lab28-Danil-ai-sys/pull/1
+- My `background` PR:
 
 ## Requests in /docs
 
-Log in with the Authorize button. Do the requests in this order and write the status code of each.
-
 | # | Request | Status |
 |---|---|---|
-| 1 | `PATCH /users/me` with `{"bio": "Hello"}` | 200 |
-| 2 | `PATCH /users/me` with `{"role": "admin"}` | 422 |
-| 3 | `POST /users/me/avatar` with a photo under 1 MB | 200 |
-| 4 | `POST /users/me/avatar` with a PDF or a `.txt` file | 415 |
-| 5 | `POST /users/me/avatar` with a photo over 1 MB | 413 |
-| 6 | `GET` the `avatar_url` from line 3, without a token (Bruno, Auth: No Auth) | 401 |
-| 7 | `POST /users/me/password` with a wrong `old_password` | 403 |
-| 8 | `POST /users/me/password` with the right `old_password` | 204 |
+| 1 | `POST /auth/token` with a wrong password, 5 times. The 5th answer | 401 |
+| 2 | The same once more. The 6th answer | 429 |
+| 3 | Right away, the right password | 429 |
+| 4 | The other user makes an action on your item. `GET /users/me/notifications` as you | 200 |
+| 5 | `GET` your `avatar_url` with `?size=small` | 200 |
+| 6 | `GET` your `avatar_url` with `?size=huge` | 422 |
 
-## Files
+What was in the `retry-after` header on line 2? What does the number mean?
 
-What is the name of your photo on your computer, and what is its name in `uploads/avatars/`?
+60: the number of seconds to wait before the next login attempt for this name from this address.
 
-On my computer: `Снимок экрана 2026-04-21 212200.png`. In `uploads/avatars/`: `795cf99bb21841459587540d8ce72cce.png`.
+## Background tasks
 
-Rename a `.txt` file to `photo.png` and upload it. What status do you get, and why? One sentence.
+Why does `notify` open its own session instead of using the route's `session`? One sentence.
 
-415: the server checks the first bytes of the file, not its name or `content_type`, and a text file does not start like a PNG or JPEG.
+The request's session is already closed when the background task runs, so the task must open a new one.
 
-## Password
+Name one more slow job in your service that could run in the background. One sentence.
 
-After line 8, what happens to the refresh token you got before it? Why is that good? One sentence.
+Sending an email to the previous highest bidder when someone places a higher bid.
 
-It stops working (401), because its row is deleted, so anyone who logged in with the old password cannot get new tokens.
+## Limits
+
+A bot tries 1000 passwords for the user `aida`. With your code, how many tries can it make in one hour? Show the sum.
+
+From one address: 5 failed tries per minute x 60 minutes = 300 tries in one hour, so it cannot try all 1000.
+
+Why is the login key the address and the name together, not only one of them? One sentence.
+
+With the name only anyone could lock another person's account, and with the address only one person could lock everybody who shares that address.
