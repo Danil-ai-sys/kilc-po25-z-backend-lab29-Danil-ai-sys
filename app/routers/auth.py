@@ -2,12 +2,13 @@ from typing import Annotated
 from uuid import uuid4
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.limits import login_limiter
 from app.models import RefreshToken, User
 from app.schemas import RefreshIn, Token
 from app.security import (
@@ -51,10 +52,20 @@ def close_all(db: Session, user_id: int) -> None:
 
 
 @router.post("/token", response_model=Token)
-def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], db: Session = Depends(get_db)):
+def login(
+    request: Request,
+    form: Annotated[OAuth2PasswordRequestForm, Depends()],
+    db: Session = Depends(get_db),
+):
+    key = f"{request.client.host}:{form.username}"      # one address trying one name
+    wait = login_limiter.wait(key)
+    if wait:
+        raise HTTPException(429, f"Too many failed logins, try again in {wait} s", headers={"Retry-After": str(wait)})
     user = db.scalar(select(User).where(User.name == form.username))
     if user is None or not check_password(form.password, user.password_hash):
+        login_limiter.hit(key)                          # only failed logins count
         raise HTTPException(401, "Wrong name or password", headers={"WWW-Authenticate": "Bearer"})
+    login_limiter.reset(key)
     return new_pair(db, user)
 
 

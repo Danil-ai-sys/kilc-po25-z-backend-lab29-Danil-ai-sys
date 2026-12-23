@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.security import get_current_user
 from app.database import get_db
-from app.models import Bid, Lot, User
+from app.deps import LimitedUser
+from app.models import Bid, Lot
 from app.schemas import BidIn, BidOut, bid_out
+from app.tasks import notify
 
 router = APIRouter(prefix="/lots/{lot_id}/bids", tags=["bids"])
 
@@ -21,14 +22,17 @@ def find_lot(db: Session, lot_id: int) -> Lot:
 def create_bid(
     lot_id: int,
     body: BidIn,
-    user: User = Depends(get_current_user),
+    user: LimitedUser,
+    tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
-    find_lot(db, lot_id)
+    lot = find_lot(db, lot_id)
     bid = Bid(amount=body.amount, lot_id=lot_id, user_id=user.id)
     db.add(bid)
     db.commit()
     db.refresh(bid)
+    if lot.owner_id != user.id:
+        tasks.add_task(notify, lot.owner_id, f"{user.name} bid {bid.amount} on {lot.title}")
     return bid_out(bid)
 
 

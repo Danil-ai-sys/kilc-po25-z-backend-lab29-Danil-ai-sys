@@ -1,16 +1,18 @@
 from pathlib import Path
+from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models import RefreshToken, User
-from app.schemas import PasswordIn, ProfilePatch, RoleIn, UserIn, UserOut
+from app.models import Notification, RefreshToken, User
+from app.schemas import NotificationOut, PasswordIn, ProfilePatch, RoleIn, UserIn, UserOut
 from app.security import AdminUser, CurrentUser, check_password, get_current_user, hash_password
+from app.tasks import make_thumbnail, small_path
 
 router = APIRouter(tags=["users"])
 
@@ -42,6 +44,12 @@ def me(user: User = Depends(get_current_user)):
     return user
 
 
+@router.get("/users/me/notifications", response_model=list[NotificationOut])
+def my_notifications(user: CurrentUser, db: Session = Depends(get_db)):
+    stmt = select(Notification).where(Notification.user_id == user.id).order_by(Notification.id.desc())
+    return db.scalars(stmt).all()
+
+
 @router.patch("/users/me", response_model=UserOut)
 def change_me(payload: ProfilePatch, user: CurrentUser, db: Session = Depends(get_db)):
     for field, value in payload.model_dump(exclude_none=True).items():
@@ -62,7 +70,7 @@ def change_password(payload: PasswordIn, user: CurrentUser, db: Session = Depend
 
 
 @router.post("/users/me/avatar", response_model=UserOut)
-def upload_avatar(file: UploadFile, user: CurrentUser, db: Session = Depends(get_db)):
+def upload_avatar(file: UploadFile, user: CurrentUser, tasks: BackgroundTasks, db: Session = Depends(get_db)):
     data = file.file.read(settings.avatar_max_bytes + 1)      # one byte more than allowed is enough to know
     if len(data) > settings.avatar_max_bytes:
         raise HTTPException(413, f"File is larger than {settings.avatar_max_bytes} bytes")
@@ -74,18 +82,28 @@ def upload_avatar(file: UploadFile, user: CurrentUser, db: Session = Depends(get
     (avatar_dir() / name).write_bytes(data)
     if user.avatar:
         (avatar_dir() / user.avatar).unlink(missing_ok=True)
+        small_path(avatar_dir() / user.avatar).unlink(missing_ok=True)
     user.avatar = name
+    tasks.add_task(make_thumbnail, avatar_dir() / name)     # runs after the answer is sent
     db.commit()
     db.refresh(user)
     return user
 
 
 @router.get("/users/{user_id}/avatar")
-def get_avatar(user_id: int, viewer: CurrentUser, db: Session = Depends(get_db)):
+def get_avatar(
+    user_id: int,
+    viewer: CurrentUser,
+    size: Literal["full", "small"] = "full",
+    db: Session = Depends(get_db),
+):
     owner = db.get(User, user_id)
     if owner is None or not owner.avatar:
         raise HTTPException(404, "No avatar")
-    return FileResponse(avatar_dir() / owner.avatar)
+    path = avatar_dir() / owner.avatar
+    if size == "small" and small_path(path).exists():      # not made yet: give the full one
+        path = small_path(path)
+    return FileResponse(path)
 
 
 @router.get("/users", response_model=list[UserOut])
