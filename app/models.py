@@ -53,3 +53,11 @@ class Bid(Base):
 
     lot: Mapped[Lot] = relationship(back_populates="bids")
     user: Mapped[User] = relationship()
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)     # who will read it
+    text: Mapped[str]

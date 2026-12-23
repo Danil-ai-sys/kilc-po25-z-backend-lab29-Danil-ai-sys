@@ -1,7 +1,7 @@
 # Report, lab 29
 
-**Name:** Sobar Danil
-**Group:** PO 25-Z
+**Name: Sobar Danil**
+**Group: PO 25-Z**
 
 ## PR
 

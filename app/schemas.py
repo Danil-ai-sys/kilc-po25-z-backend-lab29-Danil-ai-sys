@@ -21,6 +21,13 @@ class UserOut(BaseModel):
     avatar_url: str | None = None
 
 
+class NotificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    text: str
+
+
 class ProfilePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")       # name, role and password cannot change here
 

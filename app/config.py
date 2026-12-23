@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     refresh_token_days: int = 7           # long: kept in the database, can be taken back
     upload_dir: str = "uploads"           # files from users go here, never into the code folders
     avatar_max_bytes: int = 1_000_000     # 1 MB
+    login_attempts: int = 5               # failed logins per minute for one name from one address
+    actions_per_minute: int = 30          # new actions per minute for one user
 
 
 settings = Settings()
